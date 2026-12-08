@@ -8,9 +8,13 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SplashPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SplashView;
+import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.droid.ui.base.DroidActivity;
 
 public class SplashActivity extends DroidActivity implements SplashView {
+    /** For the screens closed on another display to go */
+    private static final long MOVE_DELAY_MS = 500;
+    private final Runnable mStart = this::start;
     private Intent mNewIntent;
 
     @Override
@@ -21,11 +25,21 @@ public class SplashActivity extends DroidActivity implements SplashView {
 
         onAppReturnHandled();
 
+        if (savedInstanceState == null && closeOnOtherDisplay()) {
+            getViewManager().resetExitState();
+            Utils.postDelayed(mStart, MOVE_DELAY_MS);
+            return;
+        }
+
         if (savedInstanceState == null && isLauncherIntent(mNewIntent) && returnToApp()) {
             finish();
             return;
         }
 
+        start();
+    }
+
+    private void start() {
         SplashPresenter presenter = SplashPresenter.instance(this);
         presenter.setView(this);
         presenter.onViewInitialized();
@@ -90,9 +104,7 @@ public class SplashActivity extends DroidActivity implements SplashView {
 
         onAppReturnHandled();
 
-        SplashPresenter presenter = SplashPresenter.instance(this);
-        presenter.setView(this);
-        presenter.onViewInitialized();
+        start();
     }
 
     /**
@@ -118,6 +130,7 @@ public class SplashActivity extends DroidActivity implements SplashView {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        Utils.removeCallbacks(mStart);
         SplashPresenter.instance(this).onViewDestroyed();
     }
 }

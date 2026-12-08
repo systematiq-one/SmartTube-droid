@@ -122,7 +122,10 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
             //getController(VideoStateController.class).saveState();
         }
 
-        onNewVideo(video);
+        // Android Auto plays it already: it just gets a screen
+        if (!isPlayingWithoutScreen(video)) {
+            onNewVideo(video);
+        }
 
         getViewManager().startView(PlaybackView.class);
         mIsEmbedPlayerStarted = false;
@@ -130,6 +133,13 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
 
     public Video getVideo() {
         return mVideo != null ? mVideo.get() : null;
+    }
+
+    private boolean isPlayingWithoutScreen(Video video) {
+        PlaybackView player = getPlayer();
+
+        return player != null && !(player instanceof Activity) && !player.isEmbed() && player.isEngineInitialized()
+                && video.pendingPosMs <= 0 && video.equals(player.getVideo());
     }
 
     public boolean isRunningInBackground() {
@@ -303,6 +313,39 @@ public class PlaybackPresenter extends BasePresenter<PlaybackView> implements Pl
         getTickleManager().addListener(this);
 
         process(PlayerEventListener::onEngineInitialized);
+    }
+
+    /**
+     * The view got an engine that plays the current video already: the same as
+     * {@link #onEngineInitialized()}, but nothing to load and no position to restore.
+     */
+    public void onEngineTakenOver() {
+        getTickleManager().addListener(this);
+
+        process(listener -> {
+            if (!(listener instanceof VideoLoaderController)) {
+                listener.onEngineInitialized();
+            }
+        });
+
+        Video video = getVideo();
+        PlaybackView player = getPlayer();
+
+        if (video == null || player == null || !player.containsMedia()) {
+            return; // still loading: the rest comes by itself
+        }
+
+        process(listener -> {
+            if (listener instanceof VideoStateController) {
+                listener.onSourceChanged(video); // the picture and subtitles the screen is set to
+            } else {
+                listener.onVideoLoaded(video);
+            }
+        });
+
+        if (player.getPlayWhenReady()) {
+            onPlay();
+        }
     }
 
     @Override

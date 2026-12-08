@@ -12,6 +12,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" />
         </intent>
+        <!-- Is a car connected: asked from Android Auto, see CarConnection -->
+        <provider
+            android:authorities="androidx.car.app.connection"
+            tools:ignore="ExportedContentProvider" />
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -69,6 +73,7 @@
         android:largeHeap="true"
         android:icon="@mipmap/app_icon"
         android:label="@string/app_name"
+        android:appCategory="video"
         android:theme="@style/Theme.SmartTubeDroid"
         tools:node="merge"
         tools:replace="android:theme,android:allowBackup"
@@ -128,6 +133,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Android Auto's parked apps: shown on the car's screen only while it stands. Off until
+             picked in the settings, see CarScreenSettings -->
+        <activity-alias
+            android:name="com.liskovsoft.smartyoutubetv2.droid.car.CarScreen"
+            android:targetActivity="com.liskovsoft.smartyoutubetv2.droid.ui.splash.SplashActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.CAR_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name="com.liskovsoft.smartyoutubetv2.droid.ui.browse.BrowseActivity"
@@ -219,6 +237,29 @@
             android:name="com.liskovsoft.smartyoutubetv2.droid.ui.playback.ScreenOffPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Android Auto: the lists and the now playing screen. Exported, as the car's app binds to
+             it; it answers only to that and to the assistants, see CarMediaService.onGetRoot -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/ic_car_attribution" />
+        <service
+            android:name="com.liskovsoft.smartyoutubetv2.droid.car.CarMediaService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!-- Thumbnails for the car's screen, which doesn't load them from the web. Public pictures only -->
+        <provider
+            android:name="com.liskovsoft.smartyoutubetv2.droid.car.CarArtProvider"
+            android:authorities="${applicationId}.carart"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
     </application>
 
 </manifest>

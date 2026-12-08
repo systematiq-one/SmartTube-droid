@@ -16,6 +16,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textview.MaterialTextView;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
@@ -24,6 +25,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.SearchPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.AccountSettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.droid.R;
+import com.liskovsoft.smartyoutubetv2.droid.car.CarScreenSettings;
 import com.liskovsoft.smartyoutubetv2.droid.ui.base.DroidActivity;
 import com.liskovsoft.smartyoutubetv2.droid.ui.shared.CardSizing;
 import com.liskovsoft.smartyoutubetv2.droid.ui.shared.VideoGroupAdapter;
@@ -415,7 +417,9 @@ public class BrowseActivity extends DroidActivity implements BrowseView {
         }
 
         showContentForType(BrowseSection.TYPE_SETTINGS_GRID);
-        mSettingsAdapter.setItems(group.getItems());
+        List<SettingsItem> items = new ArrayList<>(group.getItems());
+        items.add(Math.max(items.size() - 2, 0), CarScreenSettings.createSettingsItem(this)); // above the backup and About
+        mSettingsAdapter.setItems(items);
         hideIntro();
     }
 

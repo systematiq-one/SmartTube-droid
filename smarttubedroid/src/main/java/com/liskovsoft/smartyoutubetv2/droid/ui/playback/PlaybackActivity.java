@@ -11,9 +11,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.support.v4.media.MediaMetadataCompat;
-import android.support.v4.media.session.MediaSessionCompat;
-import android.support.v4.media.session.PlaybackStateCompat;
 import android.text.TextUtils;
 import android.util.Rational;
 import android.view.DisplayCutout;
@@ -48,9 +45,6 @@ import com.github.vkay94.dtpv.youtube.YouTubeOverlay;
 import com.google.android.exoplayer2.DefaultRenderersFactory;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
-import com.google.android.exoplayer2.ControlDispatcher;
-import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector;
-import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector.QueueNavigator;
 import com.google.android.exoplayer2.trackselection.AdaptiveTrackSelection;
 import com.google.android.exoplayer2.trackselection.DefaultTrackSelector;
 import com.google.android.exoplayer2.ui.AspectRatioFrameLayout;
@@ -79,11 +73,14 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.controller.ExoPlayerContr
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.ExoPlayerInitializer;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.other.SubtitleManager;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
-import com.liskovsoft.smartyoutubetv2.common.exoplayer.versions.renderer.CustomOverridesRenderersFactory;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.versions.selector.RestoreTrackSelector;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.droid.R;
+import com.liskovsoft.smartyoutubetv2.droid.car.CarPlayback;
+import com.liskovsoft.smartyoutubetv2.droid.car.CarRenderersFactory;
+import com.liskovsoft.smartyoutubetv2.droid.car.PlayerSession;
+import com.liskovsoft.smartyoutubetv2.droid.car.RunningPlayer;
 import com.liskovsoft.smartyoutubetv2.droid.ui.base.DroidActivity;
 import com.liskovsoft.smartyoutubetv2.droid.ui.shared.AtomSpinnerView;
 import com.liskovsoft.smartyoutubetv2.droid.ui.shared.VideoGroupAdapter;
@@ -152,10 +149,18 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     private ExoPlayerController mExoPlayerController;
     private SimpleExoPlayer mPlayer;
     private SubtitleManager mSubtitleManager;
+    private DefaultTrackSelector mTrackSelector;
+    private Player.EventListener mPlayerListener;
+    /** By the user, with BACK say */
+    private boolean mIsClosed;
     /** Kept for the subtitle track metadata the player's own format list doesn't carry. */
     private MediaItemFormatInfo mFormatInfo;
-    private MediaSessionCompat mMediaSession;
-    private MediaSessionConnector mMediaSessionConnector;
+    private PlayerSession mPlayerSession;
+    /** The video was picked in the car: leaving the app doesn't stop what the car plays */
+    private boolean mIsStartedFromCar;
+    /** Plays on with the screen off or the app left, only because of the car ('Listen' is off) */
+    private boolean mIsKeptForCar;
+    private boolean mIsResumed;
     private PlaybackGestureHandler mGestureHandler;
 
     // Views
@@ -269,6 +274,8 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        CarPlayback.watchCarConnection(this);
+
         setContentView(R.layout.playback_activity);
 
         initViews();
@@ -333,6 +340,9 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
 
         showHideWidgets(true); // PIP mode fix
         blockEngine(false); // reset bg mode
+        mIsResumed = true;
+        mIsClosed = false;
+        mIsKeptForCar = false;
 
         updateBackgroundButton(); // the background mode may have been changed in the settings
         syncScreenOffPlayback(true); // in the foreground: the only moment the service may be started
@@ -341,6 +351,8 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     @Override
     protected void onPause() {
         super.onPause();
+
+        mIsResumed = false;
 
         // NOTE: don't move this into another place! Multiple components rely on it.
         mPlaybackPresenter.onViewPaused();
@@ -357,7 +369,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     protected void onStop() {
         super.onStop();
 
-        if (VERSION.SDK_INT > 23) {
+        if (VERSION.SDK_INT > 23 && !carryOnIfDisplayLost()) {
             keepPlayingIfScreenOff();
             maybeReleasePlayer();
         }
@@ -1158,10 +1170,40 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
             return;
         }
 
+        RunningPlayer carPlayer = CarPlayback.takeOver();
+
+        if (carPlayer != null) {
+            takeOverPlayer(carPlayer);
+            return;
+        }
+
         createPlayerObjects();
 
         mPlaybackPresenter.setView(this); // may have been replaced by the embed player
         mPlaybackPresenter.onEngineInitialized();
+    }
+
+    /**
+     * Started from the car: goes on here without a break.
+     */
+    private void takeOverPlayer(RunningPlayer carPlayer) {
+        mIsStartedFromCar = true;
+
+        mPlayerInitializer = carPlayer.initializer;
+        mExoPlayerController = carPlayer.controller;
+        mExoPlayerController.setPlayerView(this);
+        mPlayer = carPlayer.player;
+        mPlayerSession = carPlayer.session;
+        mFormatInfo = carPlayer.formatInfo;
+        mTrackSelector = carPlayer.trackSelector;
+
+        setVideo(carPlayer.video); // or the one this screen was left with comes back, see PlaybackPresenter.setView
+        attachPlayer();
+        mPlayerSession.setView(this);
+
+        mPlaybackPresenter.setView(this);
+        carPlayer.enableVideo();
+        mPlaybackPresenter.onEngineTakenOver();
     }
 
     /**
@@ -1170,30 +1212,72 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     private void createPlayerObjects() {
         DefaultTrackSelector trackSelector = new RestoreTrackSelector(new AdaptiveTrackSelection.Factory());
         mExoPlayerController.setTrackSelector(trackSelector);
+        mTrackSelector = trackSelector;
 
-        DefaultRenderersFactory renderersFactory = new CustomOverridesRenderersFactory(this);
+        DefaultRenderersFactory renderersFactory = new CarRenderersFactory(this);
         mPlayer = mPlayerInitializer.createPlayer(this, renderersFactory, trackSelector);
 
         mExoPlayerController.setPlayer(mPlayer);
+        attachPlayer();
+        createMediaSession();
+    }
+
+    private void attachPlayer() {
         mPlayerView.setPlayer(mPlayer);
 
-        // Releases a hide that arrived while the player was still buffering (see showProgressBar)
-        mPlayer.addListener(new Player.EventListener() {
+        // The video plays: no spinner. The presenter hides it only once the related videos are loaded,
+        // which may never happen (skipped or failed). Also releases a hide that arrived while the
+        // player was still buffering (see showProgressBar).
+        mPlayerListener = new Player.EventListener() {
             @Override
             public void onPlayerStateChanged(boolean playWhenReady, int playbackState) {
-                if (mProgressHidePending && !isPlayerBuffering()) {
+                if (playbackState == Player.STATE_READY || (mProgressHidePending && !isPlayerBuffering())) {
                     showProgressBar(false);
                 }
 
                 syncScreenOffPlayback(false); // may run with the screen off: update only
             }
-        });
-
-        createMediaSession();
+        };
+        mPlayer.addListener(mPlayerListener);
 
         mGestureHandler.setPlayer(mPlayer);
 
         applyVideoTransform();
+    }
+
+    /**
+     * A video on a parked car's screen: the car started moving, so its screen is gone, but the sound
+     * goes on. Opened again, on the phone or the car, the video is taken over from there. Nothing
+     * goes on once the car is disconnected or after BACK.
+     */
+    private boolean carryOnIfDisplayLost() {
+        if (mPlayer == null || mIsClosed || isInPIPMode() || mPlayerSession == null || !mPlayer.getPlayWhenReady()
+                || !isDisplayLost() || !CarPlayback.isCarConnected()) {
+            return false;
+        }
+
+        mPlayer.removeListener(mPlayerListener);
+        mPlayerView.setPlayer(null);
+        mGestureHandler.setPlayer(null);
+
+        if (mSubtitleManager != null && mPlayer.getTextComponent() != null) {
+            mPlayer.getTextComponent().removeTextOutput(mSubtitleManager);
+        }
+
+        RunningPlayer player = new RunningPlayer(
+                mPlayer, mPlayerInitializer, mExoPlayerController, mPlayerSession, getVideo(), mFormatInfo, mTrackSelector);
+
+        mPlayer = null;
+        mPlayerSession = null;
+        mSubtitleManager = null;
+        mFormatInfo = null;
+        mPlayerInitializer = new ExoPlayerInitializer(this);
+        mExoPlayerController = new ExoPlayerController(this, mPlaybackPresenter);
+        mExoPlayerController.setPlayerView(this);
+
+        CarPlayback.carryOn(this, player);
+
+        return true;
     }
 
     private void maybeReleasePlayer() {
@@ -1219,6 +1303,9 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
 
         ScreenOffPlaybackService.stop(this);
 
+        mIsStartedFromCar = false;
+        mIsKeptForCar = false;
+
         mPlaybackPresenter.onEngineReleased();
 
         releaseMediaSession();
@@ -1239,94 +1326,13 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
             return;
         }
 
-        boolean disableNotifications = getPlayerTweaksData().isPlaybackNotificationsDisabled();
-        mMediaSession = new MediaSessionCompat(getApplicationContext(), getPackageName());
-        mMediaSession.setActive(!disableNotifications);
-        mMediaSessionConnector = new MediaSessionConnector(mMediaSession);
-
-        try {
-            mMediaSessionConnector.setPlayer(mPlayer);
-        } catch (NoSuchMethodError e) {
-            // Android 9, Sony: No virtual method setState(IJFJ) in PlaybackState$Builder
-            return;
-        }
-
-        // NOTE: Don't set to null. This won't disable notifications but makes them empty.
-        mMediaSessionConnector.setMediaMetadataProvider(player -> {
-            Video video = getVideo();
-
-            if (video == null) {
-                return null;
-            }
-
-            MediaMetadataCompat.Builder metadataBuilder = new MediaMetadataCompat.Builder();
-
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_TITLE, video.getTitleFull());
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, video.getTitleFull());
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ARTIST, video.getAuthor());
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, Helpers.toString(video.getSecondTitleFull()));
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, video.getCardImageUrl());
-            metadataBuilder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, getDurationMs());
-
-            return metadataBuilder.build();
-        });
-
-        mMediaSessionConnector.setQueueNavigator(new QueueNavigator() {
-            @Override
-            public long getSupportedQueueNavigatorActions(Player player) {
-                return PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SKIP_TO_NEXT;
-            }
-
-            @Override
-            public void onTimelineChanged(Player player) {
-                // NOP: the queue lives in common's Playlist, not in the exo timeline
-            }
-
-            @Override
-            public void onCurrentWindowIndexChanged(Player player) {
-                // NOP
-            }
-
-            @Override
-            public long getActiveQueueItemId(@Nullable Player player) {
-                return 0;
-            }
-
-            @Override
-            public void onSkipToPrevious(Player player, ControlDispatcher controlDispatcher) {
-                mPlaybackPresenter.onPreviousClicked();
-            }
-
-            @Override
-            public void onSkipToQueueItem(Player player, ControlDispatcher controlDispatcher, long id) {
-                // NOP
-            }
-
-            @Override
-            public void onSkipToNext(Player player, ControlDispatcher controlDispatcher) {
-                mPlaybackPresenter.onNextClicked();
-            }
-
-            @Override
-            public boolean onCommand(Player player, ControlDispatcher controlDispatcher, String command,
-                                     Bundle extras, android.os.ResultReceiver cb) {
-                return false;
-            }
-        });
+        mPlayerSession = new PlayerSession(this, mPlayer, this);
     }
 
     private void releaseMediaSession() {
-        if (mMediaSessionConnector != null) {
-            mMediaSessionConnector.setPlayer(null);
-            mMediaSessionConnector.setMediaMetadataProvider(null);
-            mMediaSessionConnector.setQueueNavigator(null);
-            mMediaSessionConnector = null;
-        }
-
-        if (mMediaSession != null) {
-            mMediaSession.setActive(false);
-            mMediaSession.release();
-            mMediaSession = null;
+        if (mPlayerSession != null) {
+            mPlayerSession.release();
+            mPlayerSession = null;
         }
     }
 
@@ -1493,7 +1499,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
         // 'Listen' keeps the sound on HOME whatever the shortcut setting, see skipPip()
         if (isBackPressed() || isFinishing() || getViewManager().isNewViewPending()
                 || (getGeneralData().getBackgroundPlaybackShortcut() == GeneralData.BACKGROUND_PLAYBACK_SHORTCUT_BACK
-                    && !isBackgroundListening())) {
+                    && !isBackgroundListening() && !isPlayingForCar())) {
             return;
         }
 
@@ -1514,7 +1520,45 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
                     getViewManager().blockTop(this);
                 }
                 break;
+            default:
+                // Same as 'Listen', while the car is connected
+                if (isPlayingForCar()) {
+                    mIsKeptForCar = true;
+                    blockEngine(true);
+                    getViewManager().blockTop(this);
+                }
+                break;
         }
+    }
+
+    private boolean isPlayingForCar() {
+        return mIsStartedFromCar && CarPlayback.isCarConnected() && mPlayer != null && mPlayer.getPlayWhenReady();
+    }
+
+    /** Another video was picked in the car while this screen plays */
+    public void onStartedFromCar() {
+        mIsStartedFromCar = true;
+    }
+
+    public void onCarConnectionChanged() {
+        if (mPlayer == null) {
+            return;
+        }
+
+        if (mIsKeptForCar && !CarPlayback.isCarConnected()) {
+            // Left with 'Listen' off: the sound was for the car, it must not go on from the phone
+            Log.d(TAG, "The car is gone: stop playing");
+            blockEngine(false);
+            releasePlayer();
+            return;
+        }
+
+        syncScreenOffPlayback(mIsResumed);
+    }
+
+    /** The screen may go off without stopping the sound: 'Listen' is on, or a car is connected */
+    private boolean isScreenOffPlaybackEnabled() {
+        return ScreenOffPlaybackService.isEnabled(this) || CarPlayback.isCarConnected();
     }
 
     /**
@@ -1523,6 +1567,8 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     @Override
     public void finish() {
         Log.d(TAG, "Finishing activity...");
+
+        mIsClosed = true;
 
         if (!skipPip()) {
             enterPipMode(); // without this call the app hangs when pressing the PIP button
@@ -1560,6 +1606,8 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
      */
     @Override
     public void finishReally() {
+        mIsClosed = true;
+
         super.finishReally();
 
         releasePlayer();
@@ -1590,7 +1638,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
      * sound-only background mode does when the app is left.
      */
     private void keepPlayingIfScreenOff() {
-        if (mPlayer == null || !mPlayer.getPlayWhenReady() || !ScreenOffPlaybackService.isEnabled(this)) {
+        if (mPlayer == null || !mPlayer.getPlayWhenReady() || !isScreenOffPlaybackEnabled()) {
             return;
         }
 
@@ -1598,6 +1646,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
 
         if (powerManager != null && !powerManager.isInteractive()) {
             Log.d(TAG, "Screen is off: keep playing");
+            mIsKeptForCar |= !ScreenOffPlaybackService.isEnabled(this);
             blockEngine(true);
         }
     }
@@ -1607,7 +1656,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
      * screen goes off (it can't be started from the background).
      */
     private void syncScreenOffPlayback(boolean allowStart) {
-        if (mPlayer == null || !ScreenOffPlaybackService.isEnabled(this)) {
+        if (mPlayer == null || !isScreenOffPlaybackEnabled()) {
             ScreenOffPlaybackService.stop(this);
             return;
         }
@@ -1619,7 +1668,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
         boolean isPlaying = mPlayer.getPlayWhenReady() && (state == Player.STATE_READY || state == Player.STATE_BUFFERING);
 
         if (allowStart) {
-            ScreenOffPlaybackService.start(this, mMediaSession != null ? mMediaSession.getSessionToken() : null, title, author, isPlaying);
+            ScreenOffPlaybackService.start(this, mPlayerSession != null ? mPlayerSession.getToken() : null, title, author, isPlaying);
         } else {
             ScreenOffPlaybackService.update(title, author, isPlaying);
         }
@@ -2493,6 +2542,10 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
 
     @Override
     public void setVideoDetails(String description, String commentsKey) {
+        if (mPlayerSession != null) {
+            mPlayerSession.updateMetadata();
+        }
+
         // Metadata is delivered on the main thread, but so is every other UI call here
         runOnUiThread(() -> applyVideoDetails(description, commentsKey));
     }

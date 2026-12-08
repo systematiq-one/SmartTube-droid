@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_playback_error">Can\'t play this video</string>
+    <string name="car_nothing_found">Nothing found</string>
+    <string name="car_locked">Unlock SanTube on your phone first</string>
+    <!-- Settings: what SanTube is on the car's screen -->
+    <string name="car_screen">Car screen</string>
+    <string name="car_screen_sound">Sound and lists, parked or driving</string>
+    <string name="car_screen_video">Video when parked, its sound when driving</string>
+    <string name="car_screen_reconnect">Reconnect the phone to the car to see the change</string>
+    <!-- Settings: the picture waits this long for the car's sound -->
+    <string name="car_sound_delay">Car sound comes late by</string>
+    <string name="car_sound_delay_none">Not late</string>
+    <string name="car_sound_delay_ms">%d ms</string>
+</resources>

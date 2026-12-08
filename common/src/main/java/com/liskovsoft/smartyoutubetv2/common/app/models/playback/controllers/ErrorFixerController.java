@@ -69,7 +69,8 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
                 MessageHelpers.showLongMessage(getContext(), "Fixing incorrect DNS resolution. App restart needed...");
                 getPlayerTweaksData().setPlayerDataSource(requiredEngine);
                 getPlayerTweaksData().setPreferredDnsType(customDns);
-                if (!isCustomDnsEnabled) {
+                // Not in the background (e.g. Android Auto): the app would be closed and not come back
+                if (!isCustomDnsEnabled && Utils.isAppInForegroundFixed()) {
                     // Restart app to reinit OkHttp internal objects
                     Utils.restartTheApp(getContext());
                 } else {

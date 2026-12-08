@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build.VERSION;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -21,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.droid.R;
 import com.liskovsoft.smartyoutubetv2.droid.ui.dialogs.AppDialogActivity;
+import com.liskovsoft.smartyoutubetv2.droid.car.CarPlayback;
 import com.liskovsoft.smartyoutubetv2.droid.ui.playback.PlaybackActivity;
 import com.liskovsoft.smartyoutubetv2.droid.ui.splash.SplashActivity;
 
@@ -54,6 +56,10 @@ public abstract class DroidActivity extends MotherActivity {
      * in the background), where it may be hidden from Recents. See {@link #updateRecentsEntries()}
      */
     private static boolean sIsPlayerTaskAboveHome;
+    /** Where the app was last seen: the phone's screen or a parked car's */
+    private static int sDisplayId = Display.DEFAULT_DISPLAY;
+    /** The app is on the way from one of them to the other */
+    private static boolean sIsMoving;
 
     private boolean mInsetsHooked;
 
@@ -65,7 +71,11 @@ public abstract class DroidActivity extends MotherActivity {
             return;
         }
 
-        if (sStartedCount++ == 0 && sIsAppLeft) {
+        sDisplayId = getDisplayId();
+        sIsMoving = false;
+
+        // The car may have started the app: it opens on what plays there then
+        if (sStartedCount++ == 0 && (sIsAppLeft || CarPlayback.isPlaying())) {
             sIsAppLeft = false;
             onAppReturned();
         }
@@ -97,6 +107,45 @@ public abstract class DroidActivity extends MotherActivity {
     }
 
     /**
+     * The app was open on another screen (the phone's, or a parked car's) than this one: close it
+     * there. Android would bring its tasks to the front of that screen instead of showing them here.
+     */
+    protected boolean closeOnOtherDisplay() {
+        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+
+        if (sDisplayId == getDisplayId() || manager == null) {
+            return false;
+        }
+
+        boolean isClosed = false;
+
+        for (ActivityManager.AppTask task : manager.getAppTasks()) {
+            try {
+                if (getTaskId(task.getTaskInfo()) != getTaskId()) {
+                    task.finishAndRemoveTask();
+                    sIsMoving = isClosed = true;
+                }
+            } catch (IllegalArgumentException | SecurityException e) {
+                // Went away meanwhile
+            }
+        }
+
+        return isClosed;
+    }
+
+    /**
+     * This screen closes just to open on the phone or the car's screen again, or the car took its
+     * screen away: the car started moving, another app was opened there...
+     */
+    protected boolean isDisplayLost() {
+        return sIsMoving || (sStartedCount == 0 && getDisplayId() != Display.DEFAULT_DISPLAY);
+    }
+
+    private int getDisplayId() {
+        return getWindowManager().getDefaultDisplay().getDisplayId();
+    }
+
+    /**
      * The return to the app needs no more handling (the splash screen opened the right screen).
      */
     protected static void onAppReturnHandled() {
@@ -122,11 +171,16 @@ public abstract class DroidActivity extends MotherActivity {
 
     /**
      * Brings the video back if it was the last screen open (the player has a task of its own), or
-     * whenever its sound plays in the background ('Listen'): the app opens on what's playing.
+     * whenever its sound plays in the background ('Listen', the car): the app opens on what's playing.
      * A PIP window stays a PIP window: the user is back for the other screens.
      */
     protected boolean reopenPlayer() {
         PlaybackPresenter playbackPresenter = PlaybackPresenter.instance(this);
+
+        if (CarPlayback.isPlaying()) {
+            startActivity(new Intent(this, PlaybackActivity.class));
+            return true;
+        }
 
         if ((getViewManager().getTopView() != PlaybackView.class && !isPlayingInBackground())
                 || playbackPresenter.getView() == null || playbackPresenter.isInPipMode()) {
@@ -143,7 +197,10 @@ public abstract class DroidActivity extends MotherActivity {
         super.onResume();
 
         // Keep ViewManager's activity stack accurate (TV's LeanbackActivity does the same)
-        getViewManager().addTop(this);
+        // Not the splash screen: it opens the top screen
+        if (isReturnTracked()) {
+            getViewManager().addTop(this);
+        }
 
         // MotherActivity hides every system bar on each resume (fullscreen mode is on by
         // default), so the portrait override has to run after it
