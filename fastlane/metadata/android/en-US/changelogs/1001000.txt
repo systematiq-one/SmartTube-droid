@@ -1,0 +1,6 @@
+* Android Auto: open SanTube on the car's screen, with your lists, a large thumbnail, the seek bar and previous, play/pause and next
+* Settings > Car screen can show the video instead while the car is parked. When you drive off, the sound goes on
+* The phone and the car play as one: opening SanTube on the other screen carries on with the same video
+* To see SanTube in the car, turn on Unknown sources in Android Auto: tap "Version and permission info" 10 times, then ⋮ > Developer settings
+* Fixed: after closing a menu, leaving a video could close SanTube and keep it from opening again
+* Fixed: the loading icon could stay on while the video played
