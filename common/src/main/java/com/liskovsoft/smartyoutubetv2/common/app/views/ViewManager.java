@@ -186,6 +186,9 @@ public class ViewManager {
         mIsMoveToBackEnabled = false;
         mIsPlayerOnlyModeEnabled = false;
 
+        // A dialog can't be reopened: it's empty by now and closes at once, so the app wouldn't open
+        mActivityStack.remove(mViewMapping.get(AppDialogView.class));
+
         Class<?> lastActivity;
 
         // Check that PIP window isn't closed by the user

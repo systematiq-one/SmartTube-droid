@@ -83,6 +83,18 @@ public class AppDialogActivity extends DroidActivity {
         finishReally();
     }
 
+    /**
+     * A closed dialog can't be reopened (the presenter has dropped its data), so it must not stay
+     * in ViewManager's record of the opened screens: BACK from the video, or the launcher icon,
+     * would open it again, empty, and it would close at once. See also AppDialogFragment.onDestroy()
+     */
+    @Override
+    public void finishReally() {
+        getViewManager().removeTop(this);
+
+        super.finishReally();
+    }
+
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();

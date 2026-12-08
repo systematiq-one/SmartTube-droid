@@ -26,6 +26,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCatego
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.AppDialogView;
+import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.droid.R;
 
@@ -179,6 +180,11 @@ public class AppDialogFragment extends Fragment implements AppDialogView, AppDia
         // AppDialogPresenter.onViewDestroyed() wipes the pending dialog data.
         if (mPresenter.getView() == this) {
             mPresenter.onViewDestroyed();
+
+            // Closed by the system (noHistory, e.g. an incoming call): finish() wasn't called
+            if (getActivity() != null) {
+                ViewManager.instance(getActivity()).removeTop(getActivity());
+            }
         }
     }
 
