@@ -1,5 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.droid.car;
 
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build.VERSION;
@@ -33,6 +35,20 @@ public class CarMediaService extends MediaBrowserServiceCompat {
             "com.google.android.apps.bard");
     /** Null until a car asks */
     @Nullable private CarPlayback mPlayback;
+
+    /**
+     * Switches this service back on where 1.1.0's "video when parked" setting turned it off, which
+     * left SanTube out of the car's list of sound apps. Android Auto runs parked (video) apps in a
+     * real car only when they come from the Play Store, so that setting is gone.
+     */
+    public static void enable(Context context) {
+        PackageManager packageManager = context.getPackageManager();
+        ComponentName service = new ComponentName(context, CarMediaService.class);
+
+        if (packageManager.getComponentEnabledSetting(service) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            packageManager.setComponentEnabledSetting(service, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+        }
+    }
 
     @Override
     public void onDestroy() {

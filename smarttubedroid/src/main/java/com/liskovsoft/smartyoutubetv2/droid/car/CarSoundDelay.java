@@ -11,8 +11,7 @@ import android.content.SharedPreferences;
 final class CarSoundDelay {
     /** Measured with Android Auto's Desktop Head Unit: 0.31 s. Every car is a bit different. */
     private static final int DEFAULT_MS = 300;
-    static final int MAX_MS = 1_000;
-    static final int STEP_MS = 50;
+    /** Set in 1.1.0's Settings > Car screen, which is gone: a value picked there still counts */
     private static final String PREFS = "car";
     private static final String KEY = "sound_delay_ms";
     private static volatile int sDelayMs = -1;
@@ -26,11 +25,6 @@ final class CarSoundDelay {
         }
 
         return sDelayMs;
-    }
-
-    static void setMs(Context context, int delayMs) {
-        sDelayMs = delayMs; // a running player follows at once
-        getPrefs(context).edit().putInt(KEY, delayMs).apply();
     }
 
     private static SharedPreferences getPrefs(Context context) {

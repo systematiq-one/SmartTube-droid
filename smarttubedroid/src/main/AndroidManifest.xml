@@ -134,19 +134,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto's parked apps: shown on the car's screen only while it stands. Off until
-             picked in the settings, see CarScreenSettings -->
-        <activity-alias
-            android:name="com.liskovsoft.smartyoutubetv2.droid.car.CarScreen"
-            android:targetActivity="com.liskovsoft.smartyoutubetv2.droid.ui.splash.SplashActivity"
-            android:enabled="false"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.CAR_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
         <activity
             android:name="com.liskovsoft.smartyoutubetv2.droid.ui.browse.BrowseActivity"
             android:launchMode="singleTask"

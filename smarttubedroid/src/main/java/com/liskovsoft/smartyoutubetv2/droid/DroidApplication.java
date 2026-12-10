@@ -18,6 +18,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.WebBrowserView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.common.misc.ScreensaverManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.droid.car.CarMediaService;
 import com.liskovsoft.smartyoutubetv2.droid.ui.adddevice.AddDeviceActivity;
 import com.liskovsoft.smartyoutubetv2.droid.ui.browse.BrowseActivity;
 import com.liskovsoft.smartyoutubetv2.droid.ui.channel.ChannelActivity;
@@ -60,6 +61,8 @@ public class DroidApplication extends MultiDexApplication {
         ScreensaverManager.setSupported(false);
 
         applyTabOrder();
+
+        CarMediaService.enable(this);
 
         setupViewManager();
     }

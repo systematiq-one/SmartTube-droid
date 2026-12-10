@@ -116,12 +116,6 @@ public final class CarPlayback implements SharedMediaSession.IdleHandler {
         notifyVideoScreen(mContext);
     }
 
-    static void onCarServiceOff() {
-        if (SharedMediaSession.isCarAttached() && sInstance != null) {
-            sInstance.onCarDisconnected();
-        }
-    }
-
     // ------------------------------------------------------------- playing
 
     void playFromMediaId(String mediaId) {
