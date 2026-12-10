@@ -1,0 +1,2 @@
+* Android Auto: SanTube is always the car's music-style player, with your lists, search, a large thumbnail, the seek bar and previous, play/pause and next. Fixes "SanTube opened on phone" in the car
+* Removed Settings > Car screen. Android Auto shows video in a real car only for apps from the Play Store, so the "video when parked" mode couldn't work. Phones that had it on get the car player back by themselves
