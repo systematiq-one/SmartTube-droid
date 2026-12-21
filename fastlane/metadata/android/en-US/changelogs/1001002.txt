@@ -1,4 +1,4 @@
-* Playback: brings in SmartTube 33.02 with its latest streaming fixes: steadier live streams, better recovery when a stream stalls or is refused, and videos no longer start over from the beginning right at the end
+* Playback: brings in SmartTube 33.02 with its latest streaming fixes: better recovery when a stream stalls or is refused, and videos no longer start over from the beginning right at the end
 * Channels keep loading older videos when Shorts are hidden, and the Home feed no longer repeats itself endlessly
 * The player warms up right when the app opens, so the first video should start sooner
 * Settings are written safely, so they survive a sudden power off
