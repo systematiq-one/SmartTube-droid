@@ -2684,6 +2684,11 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
         return false;
     }
 
+    @Override
+    public boolean isEmbedMuted() {
+        return false;
+    }
+
     // ---------------------------------------------------------- PlayerEngine
 
     @Override
@@ -2847,6 +2852,11 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     @Override
     public boolean containsMedia() {
         return mExoPlayerController.containsMedia();
+    }
+
+    @Override
+    public Throwable getUnthrownError() {
+        return mExoPlayerController.getUnthrownError();
     }
 
     @Override

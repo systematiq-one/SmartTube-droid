@@ -642,6 +642,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ARTIST, getVideo().getAuthor());
             metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, Helpers.toString(getVideo().getSecondTitleFull()));
             metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, getVideo().getCardImageUrl());
+            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, getVideo().getCardImageUrl());
             metadataBuilder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, getDurationMs());
 
             return metadataBuilder.build();
@@ -1160,6 +1161,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         setGravity(gravity);
     }
 
+    @Override
+    public Throwable getUnthrownError() {
+        return mExoPlayerController.getUnthrownError();
+    }
+
     // End Engine Events
 
     @Override
@@ -1607,6 +1613,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
 
     @Override
     public boolean isEmbed() {
+        return false;
+    }
+
+    @Override
+    public boolean isEmbedMuted() {
         return false;
     }
 

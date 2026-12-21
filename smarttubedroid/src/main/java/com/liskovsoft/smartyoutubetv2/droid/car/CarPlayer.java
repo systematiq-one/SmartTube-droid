@@ -303,6 +303,11 @@ final class CarPlayer implements PlaybackView {
         return false;
     }
 
+    @Override
+    public boolean isEmbedMuted() {
+        return false;
+    }
+
     /**
      * Common shows only errors this way (the video's title is set with the video)
      */
@@ -487,6 +492,11 @@ final class CarPlayer implements PlaybackView {
     @Override
     public boolean containsMedia() {
         return mController.containsMedia();
+    }
+
+    @Override
+    public Throwable getUnthrownError() {
+        return mController.getUnthrownError();
     }
 
     @Override

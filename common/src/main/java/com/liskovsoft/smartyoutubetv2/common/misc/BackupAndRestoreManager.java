@@ -379,6 +379,8 @@ public class BackupAndRestoreManager implements MotherActivity.OnPermissions {
 
     // Android 11+: only backup through the file manager (no shared dir)
     private boolean hasAccessOnlyToAppFolders() {
+        // SanTube: upstream uses 'All files access' here since 33.0. Our apps don't declare that
+        // permission (Google Play Protect), so Android 11+ stays on the app's own folder.
         return AppInfoHelpers.getRealSdkVersion(mContext) > 29 || mForceApi30;
     }
 

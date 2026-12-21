@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.common.utils;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -9,6 +10,7 @@ import android.os.Build;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.core.app.ActivityCompat;
 
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
@@ -64,6 +66,10 @@ import io.reactivex.disposables.Disposable;
 
 public class AppDialogUtil {
     private static final String TAG = AppDialogUtil.class.getSimpleName();
+    private static final String[] STORAGE_PERMISSIONS = {
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            Manifest.permission.READ_EXTERNAL_STORAGE
+    };
     private static final int VIDEO_BUFFER_ID = 134;
     private static final int BACKGROUND_PLAYBACK_ID = 135;
     private static final int VIDEO_PRESETS_ID = 136;
@@ -981,7 +987,7 @@ public class AppDialogUtil {
 
             MotherActivity activity = getMotherActivity(context);
 
-            if (PermissionHelpers.hasStoragePermissions(activity)) {
+            if (hasStoragePermissions(activity)) {
                 runFilePicker(activity, filePickerTitle);
             } else {
                 activity.addOnPermissions((requestCode, permissions, grantResults) -> {
@@ -991,11 +997,25 @@ public class AppDialogUtil {
                         }
                     }
                 });
-                PermissionHelpers.verifyStoragePermissions(activity);
+                ActivityCompat.requestPermissions(activity, STORAGE_PERMISSIONS, PermissionHelpers.REQUEST_EXTERNAL_STORAGE);
             }
         });
 
         return item;
+    }
+
+    /**
+     * The plain storage permissions on every Android version. PermissionHelpers asks for 'All files
+     * access' on Android 11+, which SanTube doesn't declare (Google Play Protect).
+     */
+    private static boolean hasStoragePermissions(Context context) {
+        for (String permission : STORAGE_PERMISSIONS) {
+            if (!PermissionHelpers.hasPermission(context, permission)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void runFilePicker(Activity activity, String title) {

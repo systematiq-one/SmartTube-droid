@@ -11,10 +11,13 @@ import androidx.annotation.Nullable;
 import com.liskovsoft.sharedutils.helpers.AppInfoHelpers;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
+import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RemoteControlData;
+import com.liskovsoft.smartyoutubetv2.common.proxy.ProxyManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
@@ -50,11 +53,29 @@ public class RemoteControlService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         Log.d(TAG, "onStartCommand: %s", Helpers.toString(intent));
 
+        initApp();
         PlaybackPresenter.instance(getApplicationContext()); // init RemoteControlListener
         StreamReminderService.instance(getApplicationContext()).startStop(); // init reminder service
         updateDialServer();
 
         return START_STICKY;
+    }
+
+    /**
+     * SanTube: the splash screen does this, but Android restarts this service without it. The first
+     * request made with no context set breaks the media service until the process ends (AppClient's
+     * class init needs it since MediaServiceCore 5d8b966c). See SplashPresenter.runOnceTasks()
+     */
+    private void initApp() {
+        if (GlobalPreferences.isInitialized()) {
+            return;
+        }
+
+        GlobalPreferences.instance(getApplicationContext());
+
+        if (GeneralData.instance(getApplicationContext()).isProxyEnabled()) {
+            new ProxyManager(getApplicationContext()).configureSystemProxy();
+        }
     }
 
     @Override

@@ -15,6 +15,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.SignInView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.SplashView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ViewManager;
 import com.liskovsoft.smartyoutubetv2.common.app.views.WebBrowserView;
+import com.liskovsoft.smartyoutubetv2.common.exoplayer.ExoMediaSourceFactory;
 import com.liskovsoft.smartyoutubetv2.common.misc.MotherActivity;
 import com.liskovsoft.smartyoutubetv2.common.misc.ScreensaverManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
@@ -65,6 +66,10 @@ public class DroidApplication extends MultiDexApplication {
         CarMediaService.enable(this);
 
         setupViewManager();
+
+        // Live streams that come only over SABR: lets the app ask where the live edge is before
+        // the player exists (same as the TV app)
+        ExoMediaSourceFactory.installSabrLiveHead();
     }
 
     /**
