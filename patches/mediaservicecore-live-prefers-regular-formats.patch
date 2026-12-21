@@ -1,0 +1,36 @@
+diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
+index 19599106..2840fe4e 100644
+--- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
++++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
+@@ -125,11 +125,30 @@ internal object FormatInfoWrapper {
+     }
+ 
+     private fun firstPlayable(videoId: String, clickTrackingParams: String?): MediaItemFormatInfo? {
+-        return firstInfoWith(videoId, clickTrackingParams) { !it.isUnplayable() }
++        // The first SABR-only answer of a live stream, for when no client has regular formats
++        var sabrLiveInfo: MediaItemFormatInfo? = null
++
++        return firstInfoWith(videoId, clickTrackingParams) {
++                if (!it.isUnplayable() && isSabrOnlyLive(it)) {
++                    sabrLiveInfo = sabrLiveInfo ?: it
++                    false
++                } else {
++                    !it.isUnplayable()
++                }
++            }
++            ?: sabrLiveInfo
+             ?: firstInfoWith(videoId, clickTrackingParams) { it.urlFormats != null } // fallback to regular formats (480p)
+             ?: firstInfoWith(videoId, clickTrackingParams) { true } // fallback to error result
+     }
+ 
++    /**
++     * The server sends SABR no media during a channel's ad breaks: the player hangs until the break is over.
++     * The regular formats of the same stream play through it.
++     */
++    private fun isSabrOnlyLive(formatInfo: MediaItemFormatInfo): Boolean {
++        return formatInfo.isLive() && formatInfo.containsSabrFormats() && !formatInfo.containsDashFormats()
++    }
++
+     private fun firstInfoWith(videoId: String, clickTrackingParams: String?, infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
+         val beginClient = getClient()
+         var nextClient = beginClient

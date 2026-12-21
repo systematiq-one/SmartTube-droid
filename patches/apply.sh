@@ -61,3 +61,9 @@ apply() {
 # Wi-Fi/mobile switch) ended the sign-in with an UnknownHostException in place of the code.
 # Keeps polling through network errors; the device code stays valid meanwhile.
 apply MediaServiceCore mediaservicecore-signin-survives-network-drop.patch
+
+# Upstream accepts live streams that come only over SABR since 66032e87 ("almost stable").
+# The server sends SABR no media during a channel's ad breaks, so the player hangs there
+# (Sky News, 2026-12-21). Asks the other clients for regular formats first; SABR is kept
+# for when none has them.
+apply MediaServiceCore mediaservicecore-live-prefers-regular-formats.patch
