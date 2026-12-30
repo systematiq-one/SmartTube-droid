@@ -174,7 +174,7 @@ public class SabrManifestParser {
                 createClientInfo(formatInfo),
                 formatInfo.getVisitorCookie(),
                 formatInfo.isLive() ? getLiveSegmentTargetDurationSec(formatInfo) : SabrManifest.NOT_LIVE,
-                !formatInfo.isLiveDvrEnabled());
+                formatInfo.isLiveDvrDisabled());
     }
 
     /**
@@ -520,6 +520,7 @@ public class SabrManifestParser {
         String baseUrl = mFormatInfo.getServerAbrStreamingUrl();
         String label = mediaFormat.getQualityLabel();
         boolean isDrc = mediaFormat.isDrc();
+        boolean isVb = mediaFormat.isVb();
         long lastModified = Helpers.parseLong(mediaFormat.getLmt());
         String drmSchemeType = null;
         ArrayList<SchemeData> drmSchemeDatas = new ArrayList<>();
@@ -540,6 +541,7 @@ public class SabrManifestParser {
                         selectionFlags,
                         codecs,
                         isDrc,
+                        isVb,
                         lastModified);
 
         if (!TextUtils.isEmpty(mediaFormat.getXtags())
@@ -585,6 +587,7 @@ public class SabrManifestParser {
         // Its name as YouTube gives it, for the lists: the language is kept in lower case (see Util#normalizeLanguageCode)
         String label = sub.getName();
         boolean isDrc = false;
+        boolean isVb = false;
         long lastModified = Format.NO_VALUE;
         String drmSchemeType = null;
         ArrayList<SchemeData> drmSchemeDatas = new ArrayList<>();
@@ -607,6 +610,7 @@ public class SabrManifestParser {
                         selectionFlags,
                         codecs,
                         isDrc,
+                        isVb,
                         lastModified);
 
         SegmentBase segmentBase = new SingleSegmentBase();
@@ -654,6 +658,7 @@ public class SabrManifestParser {
             @C.SelectionFlags int selectionFlags,
             String codecs,
             boolean isDrc,
+            boolean isVb,
             long lastModified) {
         String sampleMimeType = getSampleMimeType(containerMimeType, codecs);
         if (sampleMimeType != null) {
@@ -689,6 +694,7 @@ public class SabrManifestParser {
                         roleFlags,
                         language,
                         isDrc,
+                        isVb,
                         lastModified);
             } else if (mimeTypeIsRawText(sampleMimeType)) {
                 return Format.createTextContainerFormat(
@@ -912,7 +918,7 @@ public class SabrManifestParser {
                 .setOsName(clientInfo.getOsName())
                 .setOsVersion(clientInfo.getOsVersion());
 
-        // The device its player request said it runs on (e.g. ANDROID_VR's Pico 4): the stream is asked as the same one
+        // The device its player request said it runs on (e.g. ANDROID_XR's Galaxy XR): the stream is asked as the same one
         if (clientInfo.getDeviceMake() != null) {
             builder.setDeviceMake(clientInfo.getDeviceMake());
         }

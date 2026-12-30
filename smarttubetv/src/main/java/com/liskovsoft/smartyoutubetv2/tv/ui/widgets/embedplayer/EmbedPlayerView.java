@@ -271,6 +271,11 @@ public class EmbedPlayerView extends PlayerView implements PlaybackView {
     }
 
     @Override
+    public boolean refreshSabr(MediaItemFormatInfo formatInfo) {
+        return mExoPlayerController != null && mExoPlayerController.refreshSabr(formatInfo);
+    }
+
+    @Override
     public void openDash(MediaItemFormatInfo formatInfo) {
         mExoPlayerController.openDash(formatInfo);
     }
@@ -306,6 +311,11 @@ public class EmbedPlayerView extends PlayerView implements PlaybackView {
     }
 
     @Override
+    public int getProtocol() {
+        return mExoPlayerController.getProtocol();
+    }
+
+    @Override
     public long getPositionMs() {
         return mExoPlayerController.getPositionMs();
     }
@@ -318,6 +328,11 @@ public class EmbedPlayerView extends PlayerView implements PlaybackView {
     @Override
     public long getDurationMs() {
         return mExoPlayerController.getDurationMs();
+    }
+
+    @Override
+    public long getBufferedPositionMs() {
+        return mExoPlayerController.getBufferedPositionMs();
     }
 
     @Override
