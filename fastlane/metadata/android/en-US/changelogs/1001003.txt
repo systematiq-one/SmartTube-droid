@@ -1,0 +1,8 @@
+* Playback: brings in SmartTube 33.07 with its latest streaming fixes: long videos keep playing past the point where their links used to run out, and streams recover better when the server moves them
+* The comments row in the player shows how many comments a video has
+* "Not interested" now marks the video with one tap
+* Casting: SanTube is found again after a Wi-Fi or network change
+* Voice-boosted sound is no longer picked by itself, and it is labelled in the sound list
+* Blocking a channel works more reliably
+* Audio delay accepts a comma as the decimal sign
+* Updated Traditional Chinese translation
