@@ -328,6 +328,18 @@ final class CarPlayer implements PlaybackView {
     }
 
     @Override
+    public boolean refreshSabr(MediaItemFormatInfo formatInfo) {
+        boolean refreshed = mPlayer != null && mController.refreshSabr(formatInfo);
+
+        if (refreshed) {
+            // Handed to the phone's player with the engine (see RunningPlayer)
+            mFormatInfo = formatInfo;
+        }
+
+        return refreshed;
+    }
+
+    @Override
     public void openDash(MediaItemFormatInfo formatInfo) {
         mFormatInfo = formatInfo;
         if (mPlayer != null) {
@@ -375,6 +387,11 @@ final class CarPlayer implements PlaybackView {
     }
 
     @Override
+    public int getProtocol() {
+        return mController.getProtocol();
+    }
+
+    @Override
     public long getPositionMs() {
         return mController.getPositionMs();
     }
@@ -387,6 +404,11 @@ final class CarPlayer implements PlaybackView {
     @Override
     public long getDurationMs() {
         return mController.getDurationMs();
+    }
+
+    @Override
+    public long getBufferedPositionMs() {
+        return mController.getBufferedPositionMs();
     }
 
     @Override

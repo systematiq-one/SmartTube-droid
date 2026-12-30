@@ -44,6 +44,9 @@
     <uses-permission android:name="android.permission.QUICKBOOT_POWERON" tools:node="remove" />
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" tools:node="remove" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" tools:node="remove" />
+    <!-- 'Nearby devices', in sharedutils since upstream 33.07 to read the Bluetooth name as the device's name
+         for casting. Nothing asks the user for it, and the name comes from the settings or the model without it. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
 
     <!-- tools:node="replace" is required: library manifests pulled in via :common declare
          leanback as required=true, and the merger resolves conflicts in favour of true,

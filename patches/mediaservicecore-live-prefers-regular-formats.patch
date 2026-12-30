@@ -1,16 +1,16 @@
 diff --git a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
-index 19599106..2840fe4e 100644
+index f7480853..aee6b9b0 100644
 --- a/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
 +++ b/youtubeapi/src/main/java/com/liskovsoft/youtubeapi/service/internal/FormatInfoWrapper.kt
-@@ -125,11 +125,30 @@ internal object FormatInfoWrapper {
+@@ -130,10 +130,29 @@ internal object FormatInfoWrapper {
      }
  
      private fun firstPlayable(videoId: String, clickTrackingParams: String?): MediaItemFormatInfo? {
--        return firstInfoWith(videoId, clickTrackingParams) { !it.isUnplayable() }
+-        return firstInfoWith(videoId, clickTrackingParams, true) { !it.isUnplayable() }
 +        // The first SABR-only answer of a live stream, for when no client has regular formats
 +        var sabrLiveInfo: MediaItemFormatInfo? = null
 +
-+        return firstInfoWith(videoId, clickTrackingParams) {
++        return firstInfoWith(videoId, clickTrackingParams, true) {
 +                if (!it.isUnplayable() && isSabrOnlyLive(it)) {
 +                    sabrLiveInfo = sabrLiveInfo ?: it
 +                    false
@@ -19,7 +19,6 @@ index 19599106..2840fe4e 100644
 +                }
 +            }
 +            ?: sabrLiveInfo
-             ?: firstInfoWith(videoId, clickTrackingParams) { it.urlFormats != null } // fallback to regular formats (480p)
              ?: firstInfoWith(videoId, clickTrackingParams) { true } // fallback to error result
      }
  
@@ -31,6 +30,169 @@ index 19599106..2840fe4e 100644
 +        return formatInfo.isLive() && formatInfo.containsSabrFormats() && !formatInfo.containsDashFormats()
 +    }
 +
-     private fun firstInfoWith(videoId: String, clickTrackingParams: String?, infoTester: (MediaItemFormatInfo) -> Boolean): MediaItemFormatInfo? {
-         val beginClient = getClient()
-         var nextClient = beginClient
+     private fun firstInfoWith(videoId: String,
+                               clickTrackingParams: String?,
+                               persist: Boolean = false,
+diff --git a/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/service/internal/LivePrefersRegularFormatsTest.java b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/service/internal/LivePrefersRegularFormatsTest.java
+new file mode 100644
+index 00000000..b0e914c2
+--- /dev/null
++++ b/youtubeapi/src/test/java/com/liskovsoft/youtubeapi/service/internal/LivePrefersRegularFormatsTest.java
+@@ -0,0 +1,157 @@
++package com.liskovsoft.youtubeapi.service.internal;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertSame;
++
++import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
++import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
++import com.liskovsoft.youtubeapi.common.helpers.AppClient;
++import com.liskovsoft.youtubeapi.service.YouTubeSignInService;
++
++import org.junit.After;
++import org.junit.Before;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.RuntimeEnvironment;
++import org.robolectric.annotation.Config;
++import org.robolectric.annotation.Implementation;
++import org.robolectric.annotation.Implements;
++
++import java.lang.reflect.Field;
++import java.lang.reflect.Proxy;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * A live stream is played from a client that has its regular formats, when one has: SABR gets no media during a channel's
++ * ad breaks (see FormatInfoWrapper#isSabrOnlyLive). No network: the clients' answers are made up here.
++ */
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 28, shadows = {LivePrefersRegularFormatsTest.Clients.class, LivePrefersRegularFormatsTest.SignIn.class})
++public class LivePrefersRegularFormatsTest {
++    private static final String VIDEO_ID = "video";
++
++    @Before
++    public void setUp() throws Exception {
++        GlobalPreferences.instance(RuntimeEnvironment.getApplication());
++        Clients.answers.clear();
++        Clients.asked.clear();
++        Clients.fallback = null;
++        resetWrapper();
++    }
++
++    @After
++    public void tearDown() throws Exception {
++        resetWrapper();
++    }
++
++    @Test
++    public void aLiveStreamSkipsTheSabrOnlyClientForOneWithRegularFormats() {
++        MediaItemFormatInfo regular = info(true, false, true);
++        Clients.answers.put(AppClient.TV, info(true, true, false));
++        Clients.answers.put(AppClient.TV_DOWNGRADED, regular);
++
++        assertSame(regular, FormatInfoWrapper.getFormatInfo(VIDEO_ID, null));
++        assertEquals(2, Clients.asked.size());
++        assertEquals(AppClient.TV, Clients.asked.get(0));
++        assertEquals(AppClient.TV_DOWNGRADED, Clients.asked.get(1));
++    }
++
++    @Test
++    public void aLiveStreamNoClientHasRegularFormatsOfPlaysOverSabr() {
++        MediaItemFormatInfo first = info(true, true, false);
++        Clients.answers.put(AppClient.TV, first);
++        Clients.fallback = info(true, true, false);
++
++        assertSame(first, FormatInfoWrapper.getFormatInfo(VIDEO_ID, null));
++        // Every client once, none a second time
++        assertEquals(Clients.asked.size(), new java.util.HashSet<>(Clients.asked).size());
++    }
++
++    @Test
++    public void aVideoThatIsNotLiveIsTakenOverSabrAtOnce() {
++        MediaItemFormatInfo video = info(false, true, false);
++        Clients.answers.put(AppClient.TV, video);
++        Clients.fallback = info(false, false, true);
++
++        assertSame(video, FormatInfoWrapper.getFormatInfo(VIDEO_ID, null));
++        assertEquals(1, Clients.asked.size());
++    }
++
++    private static MediaItemFormatInfo info(boolean live, boolean sabr, boolean dash) {
++        return (MediaItemFormatInfo) Proxy.newProxyInstance(MediaItemFormatInfo.class.getClassLoader(),
++                new Class<?>[] {MediaItemFormatInfo.class}, (proxy, method, args) -> {
++                    switch (method.getName()) {
++                        case "isLive":
++                            return live;
++                        case "containsSabrFormats":
++                            return sabr;
++                        case "containsDashFormats":
++                            return dash;
++                        case "equals":
++                            return proxy == args[0];
++                        case "hashCode":
++                            return System.identityHashCode(proxy);
++                        case "toString":
++                            return "info(live=" + live + ", sabr=" + sabr + ", dash=" + dash + ")";
++                    }
++
++                    Class<?> type = method.getReturnType();
++
++                    if (type == boolean.class) {
++                        return false; // playable, not cached
++                    } else if (type == int.class) {
++                        return 0;
++                    } else if (type == long.class) {
++                        return 0L;
++                    } else if (type == float.class) {
++                        return 0f;
++                    }
++
++                    return null;
++                });
++    }
++
++    private static void resetWrapper() throws Exception {
++        for (String name : new String[] {"mCachedFormatInfo", "mRecentClient", "mNextClient"}) {
++            Field field = FormatInfoWrapper.class.getDeclaredField(name);
++            field.setAccessible(true);
++            field.set(null, null);
++        }
++    }
++
++    @Implements(value = FormatInfoWrapper.class, isInAndroidSdk = false)
++    public static class Clients {
++        static final Map<AppClient, MediaItemFormatInfo> answers = new HashMap<>();
++        static final List<AppClient> asked = new ArrayList<>();
++        static MediaItemFormatInfo fallback;
++
++        @Implementation
++        protected MediaItemFormatInfo getFormatInfoLegacy(AppClient client, String videoId, String clickTrackingParams) {
++            return answer(client);
++        }
++
++        @Implementation
++        protected MediaItemFormatInfo getFormatInfoInnertube(AppClient client, String videoId, String clickTrackingParams) {
++            return answer(client);
++        }
++
++        private static MediaItemFormatInfo answer(AppClient client) {
++            asked.add(client);
++
++            MediaItemFormatInfo result = answers.get(client);
++
++            return result != null ? result : fallback;
++        }
++    }
++
++    @Implements(value = YouTubeSignInService.class, isInAndroidSdk = false)
++    public static class SignIn {
++        @Implementation
++        public void checkAuth() {
++        }
++    }
++}

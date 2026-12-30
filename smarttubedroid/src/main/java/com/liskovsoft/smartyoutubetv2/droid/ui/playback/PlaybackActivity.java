@@ -202,6 +202,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     private View mDescriptionDivider;
     private TextView mDescriptionPreview;
     private View mCommentsCard;
+    private TextView mCommentsCount;
     private View mCommentsDivider;
     private View mDetailsSheet;
     private TextView mDetailsTitle;
@@ -472,6 +473,7 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
         mDescriptionDivider = findViewById(R.id.playback_description_divider);
         mDescriptionPreview = findViewById(R.id.playback_description_preview);
         mCommentsCard = findViewById(R.id.playback_comments_card);
+        mCommentsCount = findViewById(R.id.playback_comments_count);
         mCommentsDivider = findViewById(R.id.playback_comments_divider);
         mDetailsSheet = findViewById(R.id.playback_details_sheet);
         mDetailsTitle = findViewById(R.id.playback_details_title);
@@ -2582,6 +2584,11 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
         mCommentsCard.setVisibility(hasComments ? View.VISIBLE : View.GONE);
         mCommentsDivider.setVisibility(hasComments ? View.VISIBLE : View.GONE);
 
+        // Comes with the same metadata as the comments key
+        String commentCount = hasComments && video != null ? video.commentCount : null;
+        mCommentsCount.setText(commentCount);
+        mCommentsCount.setVisibility(TextUtils.isEmpty(commentCount) ? View.GONE : View.VISIBLE);
+
         if (mDetailsMode == DETAILS_DESCRIPTION) {
             mDetailsDescription.setText(mDescription);
         }
@@ -2698,6 +2705,18 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     }
 
     @Override
+    public boolean refreshSabr(MediaItemFormatInfo formatInfo) {
+        boolean refreshed = mExoPlayerController != null && mExoPlayerController.refreshSabr(formatInfo);
+
+        if (refreshed) {
+            // The same video with newer links: the subtitle list reads them from here
+            mFormatInfo = formatInfo;
+        }
+
+        return refreshed;
+    }
+
+    @Override
     public void openDash(MediaItemFormatInfo formatInfo) {
         mFormatInfo = formatInfo;
         mExoPlayerController.openDash(formatInfo);
@@ -2740,6 +2759,11 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     }
 
     @Override
+    public int getProtocol() {
+        return mExoPlayerController.getProtocol();
+    }
+
+    @Override
     public long getPositionMs() {
         return mExoPlayerController.getPositionMs();
     }
@@ -2753,6 +2777,11 @@ public class PlaybackActivity extends DroidActivity implements PlaybackView,
     public long getDurationMs() {
         // The controller resolves the live stream length itself (sabr live edge or the video fallback)
         return mExoPlayerController.getDurationMs();
+    }
+
+    @Override
+    public long getBufferedPositionMs() {
+        return mExoPlayerController.getBufferedPositionMs();
     }
 
     @Override

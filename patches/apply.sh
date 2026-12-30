@@ -65,5 +65,6 @@ apply MediaServiceCore mediaservicecore-signin-survives-network-drop.patch
 # Upstream accepts live streams that come only over SABR since 66032e87 ("almost stable").
 # The server sends SABR no media during a channel's ad breaks, so the player hangs there
 # (Sky News, 2026-12-21). Asks the other clients for regular formats first; SABR is kept
-# for when none has them.
+# for when none has them. Upstream 33.07 falls back to regular formats itself, but only for
+# streams with rewind turned off. The patch carries its own test (LivePrefersRegularFormatsTest).
 apply MediaServiceCore mediaservicecore-live-prefers-regular-formats.patch

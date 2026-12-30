@@ -373,6 +373,18 @@
                 android:textColor="@color/playback_panel_text"
                 android:textSize="14sp" />
 
+            <!-- How many, as the service words it ("212", "1.1K"); gone when it doesn't say -->
+            <TextView
+                android:id="@+id/playback_comments_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginLeft="8dp"
+                android:maxLines="1"
+                android:textColor="@color/playback_panel_text_dim"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
             <ImageView
                 android:layout_width="20dp"
                 android:layout_height="20dp"
